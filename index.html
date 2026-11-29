@@ -47,7 +47,7 @@ button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 <style>:root,:root[data-theme]{--ported:#009e73!important;--checked:#00543d!important;--oldcopy:#00543d!important;--recomp:#e69f00!important;--weak:#8250df!important;--unproven:#ffffff!important;--overmem:#56b4e9!important;--unlinked:#cc79a7!important;--short:#f0e442!important}</style><style>@media (min-width:1300px){body{display:grid;grid-template-columns:400px minmax(0,1fr);column-gap:16px;align-items:start}#tools{grid-column:1/-1;grid-row:1}header{grid-column:1;grid-row:2/span 3;position:sticky;top:var(--tb,52px);max-height:calc(100vh - var(--tb,52px));overflow:auto;max-width:none}header .keygrid{grid-template-columns:1fr}#wrap,#systems{grid-column:2}#wrap{padding-top:16px}}</style></head>
 <body>
 <div class="bar" id="tools"><label class="key">Show only <select id="only"><option value="">everything</option><option value="5">machine-translated</option><option value="6">weak</option><option value="9">group test only</option><option value="7">raw memory</option><option value="10">no named version</option><option value="8">old copy still in use</option><option value="2">proven</option><option value="short">shortcuts</option></select></label>
-  <label class="key">Zoom <input type="range" id="zr" min="0" max="8" step="0.05" value="0" list="zticks" title="Left notch: whole map · second notch: fit width · then up to 8× fit width" style="width:200px"><datalist id="zticks"><option value="0"></option><option value="1"></option></datalist><span id="zrv" style="min-width:5.5em">Whole map</span></label><select id="zoom" hidden><option value="0" selected>0</option><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
+  <label class="key">Zoom <input type="range" id="zr" min="1" max="8" step="0.05" value="1" list="zticks" title="Left end: fit to screen · then up to 8×" style="width:200px"><datalist id="zticks"><option value="1"></option></datalist><span id="zrv" style="min-width:6.5em">Fit to screen</span></label><select id="zoom" hidden><option value="1" selected>1</option><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
   <button id="all" hidden>All systems</button>
   <input id="find" placeholder="Find an address (82140060) or a name" autocomplete="off">
   <span class="key" id="found"></span>
@@ -94,14 +94,17 @@ function squarify(sizes,x,y,w,h){
   return out;
 }
 // lay the systems out for this window (not the fixed 1000 x 900): the map fills the column and one screen high
-{ const LW=Math.max(600,document.getElementById("wrap").clientWidth-8), LH=Math.max(500,innerHeight-24);
+const R=new Float64Array(N*4), GI=new Int32Array(N);   // each function's box and group
+let G=[], H=0;
+function layout(){
+{ const tb=document.getElementById('tools').offsetHeight;
+  const LW=Math.max(600,document.getElementById("wrap").clientWidth-8), LH=Math.max(500,innerHeight-tb-24);
   const rr=squarify(DATA.g.map(g=>g[6].reduce((s,i)=>s+F[i][1],0)),0,0,LW,LH);
   DATA.g=DATA.g.map((g,k)=>{ const [x,y,w,h]=rr[k], x0=Math.round(x), y0=Math.round(y), x1=Math.round(x+w), y1=Math.round(y+h);
     const iw=Math.max(1,x1-x0-8), label=iw>=80&&y1-y0>=57?19:0, ih=Math.max(1,y1-y0-8-label);   // 8 px between systems (billy, 2026-11-29)
     return [g[0],x0,y0,iw,ih+label,label,g[6]]; });
   DATA.width=LW; }
-const R=new Float64Array(N*4), GI=new Int32Array(N);   // each function's box and group
-const G=DATA.g.map(([name,x,y,w,h,label,fns],gi)=>{
+G=DATA.g.map(([name,x,y,w,h,label,fns],gi)=>{
   const parts=[];
   for(const i of fns){ if(!parts.length||F[parts[parts.length-1][0]][2]!==F[i][2]) parts.push([]); parts[parts.length-1].push(i); }
   const blocks=squarify(parts.map(p=>p.reduce((s,i)=>s+F[i][1],0)),x,y+label,w,h-label);
@@ -113,10 +116,12 @@ const G=DATA.g.map(([name,x,y,w,h,label,fns],gi)=>{
   return {name,x,y,w,h,label,fns,parts,blocks,size:fns.reduce((s,i)=>s+F[i][1],0),
     base:fns.reduce((s,i)=>s+(F[i][2]===4?0:F[i][1]),0),nbase:fns.reduce((n,i)=>n+(F[i][2]!==4),0)};
 });
+H=Math.max(...G.map(g=>g.y+g.h));
+}
+layout();
 // systems whose name and share don't fit their strip (as progress_svg.py decides): cut short on the map, listed in full below
 const keyed=G.filter(g=>!(g.label&&(g.name+' '+pct(g)+'%').length*6.5<=g.w));
 const box=i=>[R[4*i],R[4*i+1],R[4*i+2],R[4*i+3]];
-const H=Math.max(...G.map(g=>g.y+g.h));
 const cv=document.getElementById('c'), cx=cv.getContext('2d'), tip=document.getElementById('tip');
 let z=1, hi=-1;
 // one system on its own (its index in G, or -1 for all): drawn the page's width, S the drawing scale, OX / OY its corner
@@ -163,8 +168,7 @@ function draw(){
   const tb=document.getElementById('tools').offsetHeight; document.documentElement.style.setProperty('--tb',tb+'px');
   const fw=Math.max(50,document.getElementById('wrap').clientWidth-8)/DATA.width, fh=innerHeight-tb-24;
   z=+document.getElementById('zoom').value;
-  const zw=Math.min(fw,fh/(only<0?H:G[only].h*DATA.width/G[only].w+20));
-  z=z<=1?zw+z*(fw-zw):z*fw;   // between the notches: whole map to fit width
+  z=z*Math.min(fw,fh/(only<0?H:G[only].h*DATA.width/G[only].w+20));   // 1 = fit to screen, up to 8 times that
   const W=DATA.width, dpr=window.devicePixelRatio||1, g0=only>=0?G[only]:null, k=g0?W/g0.w:1;
   // one system: its name strip kept 16 screen px high, not scaled up with the boxes
   S=z*k; OX=g0?g0.x:0; OY=g0?g0.y+g0.label-22/S:0;
@@ -326,18 +330,18 @@ cv.addEventListener('click',ev=>{
 document.getElementById('all').addEventListener('click',()=>focus(-1));
 document.getElementById('zoom').addEventListener('change',draw);
 const zr=document.getElementById('zr'), zrv=document.getElementById('zrv'), zsel=document.getElementById('zoom');
-const snap=v=>Math.abs(v)<0.15?0:Math.abs(v-1)<0.15?1:v, zname=v=>v===0?'Whole map':v===1?'Fit width':v<1?'':v+'×';
+const snap=v=>v<1.15?1:v, zname=v=>v===1?'Fit to screen':v+'×';
 // dragging stretches the drawn picture (instant); letting go snaps to a notch if close and redraws it sharp
 let zw0=0,zh0=0,zz0=0;
 function zat(v){ const fw=Math.max(50,document.getElementById('wrap').clientWidth-8)/DATA.width,
   fh=innerHeight-document.getElementById('tools').offsetHeight-24, zw=Math.min(fw,fh/(only<0?H:G[only].h*DATA.width/G[only].w+20));
-  return v<=1?zw+v*(fw-zw):v*fw; }
+  return v*zw; }
 zr.addEventListener('input',()=>{ const v=snap(+zr.value); zrv.textContent=zname(v);
   if(!zz0){ zw0=parseFloat(cv.style.width); zh0=parseFloat(cv.style.height); zz0=z; }
   const f=zat(v)/zz0; cv.style.width=zw0*f+'px'; cv.style.height=zh0*f+'px'; });
 zr.addEventListener('change',()=>{ const v=snap(+zr.value); zr.value=v; zrv.textContent=zname(v); zz0=0;
   zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw(); });
-let rz=0; addEventListener('resize',()=>{ cancelAnimationFrame(rz); rz=requestAnimationFrame(draw); });
+let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },120); });
 document.getElementById('only').addEventListener('change',draw);
 {
   // the key lines for the flags and the frame: the shortcuts' count, the core's own totals (share of its code done,
