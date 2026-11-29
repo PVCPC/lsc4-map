@@ -209,7 +209,9 @@ function draw(){
   { const B5=[], B7=[]; const R={5:css('recomp'),7:css('overmem'),10:css('unlinked')}, T={w:css('weak'),g:css('unproven')};
     for(let i=0;i<N;i++){ const t=F[i][2]; if(g0&&GI[i]!==only) continue;
       const q0=t===6?'w':t===9?'g':TQ[F[i][0]]; if(!R[t]&&!q0) continue;
-      const [x,y,w,h]=box(i), m=Math.min(w,h); if(m*S<3) continue;
+      const [x,y,w,h]=box(i), m=Math.min(w,h);
+      if((t===5||t===7)&&m*S<3){ (t===5?B5:B7).push([x,y,w,h,GI[i]]); continue; }   // too small for marks, but still inside the border (ed, 2026-11-29)
+      if(m*S<3) continue;
       const q=m*0.5;   // bigger flags, like the PPG map
       if(t===5||t===7){ (t===5?B5:B7).push([x,y,w,h,GI[i]]); cx.globalAlpha=.10; cx.fillStyle=R[t]; cx.fillRect(x,y,w,h); cx.globalAlpha=1; }   // 10% orange tint, under the flags
       else if(R[t]&&t!==7){ const xr=t===7?x+w:x, d=t===7?-q:q; cx.fillStyle=R[t]; cx.beginPath(); cx.moveTo(xr,y+h); cx.lineTo(xr+d,y+h); cx.lineTo(xr,y+h-q); cx.closePath(); cx.fill(); }   // bottom-left: how it's written
