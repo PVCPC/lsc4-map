@@ -25,6 +25,7 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 input{width:min(320px,100%)}
 #wrap{margin:0 16px 16px;overflow:auto;max-height:calc(100vh - var(--tb,52px) - 16px);overscroll-behavior:contain}
 #wrap.pan canvas{cursor:grabbing}
+#wrap canvas{position:sticky;left:0;top:0}#space{pointer-events:none}
 #tools{position:sticky;top:0;z-index:5;margin:0;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 @media (max-width:1299px){body{display:flex;flex-direction:column;overflow-x:hidden}#tools{order:0}#wrap{order:1;margin-top:8px}header{order:2}#systems{order:3}header,#wrap,#systems{min-width:0;max-width:100%}}
 @media (max-width:700px){#tools{padding:6px 10px;gap:6px}#wrap{margin:8px 10px}header{padding:12px 10px}.seg button{padding:4px 7px}#find{width:100%}}
@@ -64,7 +65,7 @@ marks a function a <code>ponytail:</code> comment names as skipped or approximat
 count); its tooltip says where. The HIGH PRIORITY systems have a frame round them. Click a system's name to show only that system; All systems
 goes back.</p>
 </header>
-<div id="wrap"><canvas id="c"></canvas></div>
+<div id="wrap"><canvas id="c"></canvas><div id="space"></div></div>
 <section id="systems"><h2>Systems whose names are cut short on the map</h2><ul id="syslist"></ul></section>
 <div id="tip"></div>
 <script>
@@ -164,6 +165,9 @@ function cut(t,w){
 const finished=g=>g.fns.reduce((n,i)=>n+(F[i][2]===2||F[i][2]===8),0);
 function pct(g){ let d=0; for(const i of g.fns) if(F[i][2]===2||F[i][2]===8) d+=F[i][1]; return d>=g.base?100:Math.min(99,Math.round(100*d/g.base)); }
 
+let VX0=0,VY0=0,VX1=1e9,VY1=1e9,VM=0;
+// a box wholly outside the part in view (plus a small margin): skipped
+const nview=i=>{ const j=4*i; return R[j]>VX1+VM||R[j+1]>VY1+VM||R[j]+R[j+2]<VX0-VM||R[j+1]+R[j+3]<VY0-VM; };
 function draw(){
   // 0 = whole map in the window, 1 = fill the width, 2.. = that many times fill the width; measured now, so a resize redraws to fit
   const tb=document.getElementById('tools').offsetHeight; document.documentElement.style.setProperty('--tb',tb+'px');
@@ -174,10 +178,17 @@ function draw(){
   // one system: its name strip kept 16 screen px high, not scaled up with the boxes
   S=z*k; OX=g0?g0.x:0; OY=g0?g0.y+g0.label-22/S:0;
   const HH=g0?g0.y+g0.h-OY:H;
-  cv.width=W*z*dpr; cv.height=HH*S*dpr; cv.style.width=W*z+'px'; cv.style.height=HH*S+'px';
-  cx.setTransform(dpr*S,0,0,dpr*S,-OX*dpr*S,-OY*dpr*S);
+  // only the part in view is drawn (a zoomed map is far bigger than a canvas can hold), redrawn as it scrolls
+  const wr=document.getElementById('wrap'), sp=document.getElementById('space'), FW=W*z, FH=HH*S;
+  const VW=Math.min(FW,wr.clientWidth||FW), VH=Math.min(FH,Math.max(100,innerHeight-tb-16));
+  sp.style.width=FW+'px'; sp.style.height=FH+'px'; sp.style.marginTop=-VH+'px';
+  const sl=Math.min(wr.scrollLeft,Math.max(0,FW-VW)), st=Math.min(wr.scrollTop,Math.max(0,FH-VH));
+  if(cv.width!==Math.round(VW*dpr)||cv.height!==Math.round(VH*dpr)){ cv.width=Math.round(VW*dpr); cv.height=Math.round(VH*dpr); }
+  cv.style.width=VW+'px'; cv.style.height=VH+'px';
+  cx.setTransform(dpr*S,0,0,dpr*S,(-OX*S-sl)*dpr,(-OY*S-st)*dpr);
+  VX0=OX+sl/S; VY0=OY+st/S; VX1=VX0+VW/S; VY1=VY0+VH/S; VM=8/S;
   const col=[css('left'),css('ported'),css('checked'),css('noted'),css('replaced'),css('ported'),css('ported'),css('ported'),css('oldcopy'),css('ported'),css('ported')], bg=css('bg');
-  cx.fillStyle=bg; cx.fillRect(OX,OY,W/k,HH);
+  cx.fillStyle=bg; cx.fillRect(VX0,VY0,VX1-VX0,VY1-VY0);
   cx.font='600 '+13/k+'px -apple-system,Segoe UI,Helvetica,Arial,sans-serif'; cx.textBaseline='top';
   for(const g of G){
     if(g0&&g!==g0) continue;
@@ -193,13 +204,13 @@ function draw(){
     g.parts.forEach((p,k)=>{ const [bx,by,bw,bh]=g.blocks[k]; cx.fillStyle=col[F[p[0]][2]]; cx.fillRect(bx,by,bw,bh); });
     // a line in the background colour along the right and bottom of each box, as thick as outline() says
     cx.fillStyle=bg;
-    for(const i of g.fns){
+    for(const i of g.fns){ if(nview(i)) continue;
       const [x,y,w,h]=box(i), sw=outline(Math.min(w,h)*S)/S;
       if(sw){ cx.fillRect(x+w-sw,y,sw,h); cx.fillRect(x,y+h-sw,w,sw); }
     }
     // proven, old copy still in use: an outline just inside the box and an X across it, on boxes 4 screen px or more
     cx.strokeStyle=css('bg'); cx.lineWidth=1/S;
-    for(const i of g.fns) if(F[i][2]===8){ const [x,y,w,h]=box(i); if(Math.min(w,h)*S>=4){ cx.lineWidth=1/S; cx.strokeRect(x+1/S,y+1/S,w-3/S,h-3/S); cx.lineWidth=Math.min(3,Math.min(w,h)*S/4)/S; cx.beginPath(); cx.moveTo(x+1/S,y+1/S); cx.lineTo(x+w-2/S,y+h-2/S); cx.moveTo(x+w-2/S,y+1/S); cx.lineTo(x+1/S,y+h-2/S); cx.stroke(); } }
+    for(const i of g.fns) if(F[i][2]===8&&!nview(i)){ const [x,y,w,h]=box(i); if(Math.min(w,h)*S>=4){ cx.lineWidth=1/S; cx.strokeRect(x+1/S,y+1/S,w-3/S,h-3/S); cx.lineWidth=Math.min(3,Math.min(w,h)*S/4)/S; cx.beginPath(); cx.moveTo(x+1/S,y+1/S); cx.lineTo(x+w-2/S,y+h-2/S); cx.moveTo(x+w-2/S,y+1/S); cx.lineTo(x+1/S,y+h-2/S); cx.stroke(); } }
     cx.fillStyle=bg;
   }
   // a system with no strip: its name and share, cut short, on a chip at its corner (in screen px); the chip's size is
@@ -213,14 +224,14 @@ function draw(){
   }
   // shortcuts: a yellow flag (a triangle) in the box's top right corner, at least 3 screen px so the small ones show
   cx.fillStyle=css('short');
-  for(let i=0;i<N;i++) if(F[i][9]&&(!g0||GI[i]===only)){
+  for(let i=0;i<N;i++) if(F[i][9]&&(!g0||GI[i]===only)&&!nview(i)){
     const [x,y,w]=box(i), h=box(i)[3], s=Math.min(Math.max(7/S,Math.min(w,h)*0.35),14/S,w,h);
     cx.beginPath(); cx.moveTo(x+w-s,y); cx.lineTo(x+w,y); cx.lineTo(x+w,y+s); cx.closePath(); cx.fill();
   }
   // what's left on a light-green box: machine-translated = a thin orange frame; the rest = a small corner triangle
   // (top left) in the old colour; the yellow shortcut flag keeps the top right
   { const B5=[], B7=[]; const R={5:css('recomp'),7:css('overmem'),10:css('unlinked')}, T={w:css('weak'),g:css('unproven')};
-    for(let i=0;i<N;i++){ const t=F[i][2]; if(g0&&GI[i]!==only) continue;
+    for(let i=0;i<N;i++){ const t=F[i][2]; if((g0&&GI[i]!==only)||nview(i)) continue;
       const q0=t===6?'w':t===9?'g':TQ[F[i][0]]; if(!R[t]&&!q0) continue;
       const [x,y,w,h]=box(i), m=Math.min(w,h);
       if((t===5||t===7)&&m*S<3){ (t===5?B5:B7).push([x,y,w,h,GI[i]]); continue; }   // too small for marks, but still inside the border (ed, 2026-11-29)
@@ -230,29 +241,19 @@ function draw(){
       else if(R[t]&&t!==7){ const xr=t===7?x+w:x, d=t===7?-q:q; cx.fillStyle=R[t]; cx.beginPath(); cx.moveTo(xr,y+h); cx.lineTo(xr+d,y+h); cx.lineTo(xr,y+h-q); cx.closePath(); cx.fill(); }   // bottom-left: how it's written
       if(q0==='w'){ cx.fillStyle=T[q0]; cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+q,y); cx.lineTo(x,y+q); cx.closePath(); cx.fill(); } else if(q0){ cx.fillStyle=T[q0]; cx.beginPath(); const qw=q*0.85; cx.moveTo(x+w,y+h); cx.lineTo(x+w-qw,y+h); cx.lineTo(x+w,y+h-qw); /* white a bit smaller (billy) */ cx.closePath(); cx.fill(); } }
     // machine-translated: ONE orange border round each patch of touching boxes (ed's idea), plus one big flag per patch
-    for(const [BB,KC] of [[B5,css('recomp')],[B7,css('overmem')]]) if(BB.length){ const c=cx.canvas, T0=cx.getTransform(), mk=()=>{const o=document.createElement('canvas'); o.width=c.width; o.height=c.height; return o;};
-      const A=mk(), a=A.getContext('2d'); a.setTransform(T0); a.fillStyle='#000'; const e=0.6/S;
+    for(const [BB,KC] of [[B5,css('recomp')],[B7,css('overmem')]]) if(BB.length){ const c=cx.canvas, T0=cx.getTransform(), M=Math.ceil(12*(window.devicePixelRatio||1)), mk=()=>{const o=document.createElement('canvas'); o.width=c.width+2*M; o.height=c.height+2*M; return o;};
+      const A=mk(), a=A.getContext('2d'); a.setTransform(T0.a,T0.b,T0.c,T0.d,T0.e+M,T0.f+M); a.fillStyle='#000'; const e=0.6/S;
       for(const [x,y,w,h] of BB) a.fillRect(x-e,y-e,w+2*e,h+2*e);
       const E=mk(), b=E.getContext('2d'); b.drawImage(A,0,0); b.globalCompositeOperation='destination-in'; const d=3;
       for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]) b.drawImage(A,dx,dy);
       a.setTransform(1,0,0,1,0,0); a.globalCompositeOperation='destination-out'; a.drawImage(E,0,0);
-      a.globalCompositeOperation='source-in'; a.fillStyle=KC; a.fillRect(0,0,c.width,c.height);
-      cx.save(); cx.setTransform(1,0,0,1,0,0); cx.drawImage(A,0,0); cx.restore();
-      // patches: boxes that touch, same system (union-find)
-      const n=BB.length, P=[...Array(n).keys()], f=k=>{while(P[k]!==k)k=P[k]=P[P[k]];return k;}, tol=1.5/S, by={};
-      BB.forEach((r,k)=>(by[r[4]]=by[r[4]]||[]).push(k));
-      for(const g in by){ const K=by[g]; for(let u=0;u<K.length;u++){ const [x,y,w,h]=BB[K[u]]; for(let v=u+1;v<K.length;v++){ const [X,Y,W,H]=BB[K[v]];
-        if(X<=x+w+tol&&x<=X+W+tol&&Y<=y+h+tol&&y<=Y+H+tol) P[f(K[u])]=f(K[v]); } } }
-      const C={}; BB.forEach((r,k)=>{const g=f(k), q=C[g]||(C[g]={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9,tl:null});
-        q.x0=Math.min(q.x0,r[0]); q.y0=Math.min(q.y0,r[1]); q.x1=Math.max(q.x1,r[0]+r[2]); q.y1=Math.max(q.y1,r[1]+r[3]);
-        if(!q.tl||r[0]+r[1]<q.tl[0]+q.tl[1]) q.tl=r;});
-      // (no big flag per patch: the border is enough, billy 2026-11-29)
-      if(0) for(const g in C){ const q=C[g], z=Math.min(Math.min(q.x1-q.x0,q.y1-q.y0)*0.18,48/S); if(z*S<6) continue; const [x,y]=q.tl;
-        cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+z,y); cx.lineTo(x,y+z); cx.closePath(); cx.fill(); } }
+      a.globalCompositeOperation='source-in'; a.fillStyle=KC; a.fillRect(0,0,A.width,A.height);
+      cx.save(); cx.setTransform(1,0,0,1,0,0); cx.drawImage(A,-M,-M); cx.restore();
+    }
   }   // top-left: how it's tested
   // "Show only" (from rewrite-map): everything else fades
   { const v=document.getElementById('only').value; if(v!==''){ cx.fillStyle=bg; cx.globalAlpha=.82;
-    for(let i=0;i<N;i++){ if(g0&&GI[i]!==only) continue; const hit=v==='short'?F[i][9]:String(F[i][2])===v; if(!hit){ const [x,y,w,h]=box(i); cx.fillRect(x,y,w,h); } }
+    for(let i=0;i<N;i++){ if((g0&&GI[i]!==only)||nview(i)) continue; const hit=v==='short'?F[i][9]:String(F[i][2])===v; if(!hit){ const [x,y,w,h]=box(i); cx.fillRect(x,y,w,h); } }
     cx.globalAlpha=1; } }
   // the core systems: a frame in the ink colour, drawn just inside so the systems don't overlap
   cx.strokeStyle=css('ink'); cx.lineWidth=1/S;   // thin (billy, 2026-11-29)
@@ -264,7 +265,7 @@ function mark(i){
   cx.strokeStyle=css('hi'); cx.lineWidth=2/S;
   cx.strokeRect(x-1/S,y-1/S,Math.max(1/S,w)+2/S,Math.max(1/S,h)+2/S);
 }
-const pt=ev=>{ const b=cv.getBoundingClientRect(); return [(ev.clientX-b.left)/S+OX,(ev.clientY-b.top)/S+OY]; };
+const pt=ev=>{ const b=cv.getBoundingClientRect(); return [(ev.clientX-b.left)/S+VX0,(ev.clientY-b.top)/S+VY0]; };
 // the system whose name strip or name chip is under the pointer, or -1; it wins over the boxes under a chip
 function named(ev){
   const [x,y]=pt(ev);
@@ -280,7 +281,7 @@ function at(ev){
   return -1;
 }
 function focus(gi){
-  only=gi; document.getElementById('all').hidden=gi<0; draw();
+  only=gi; document.getElementById('all').hidden=gi<0; const w0=document.getElementById('wrap'); w0.scrollLeft=w0.scrollTop=0; draw();
   window.scrollTo({top:cv.getBoundingClientRect().top+window.scrollY-60});
 }
 cv.addEventListener('mousemove',ev=>{
@@ -338,9 +339,7 @@ let zw0=0,zh0=0,zz0=0;
 function zat(v){ const fw=Math.max(50,document.getElementById('wrap').clientWidth-8)/DATA.width,
   fh=innerHeight-document.getElementById('tools').offsetHeight-24, zw=Math.min(fw,fh/(only<0?H:G[only].h*DATA.width/G[only].w+20));
   return v*zw; }
-zr.addEventListener('input',()=>{ const v=snap(+zr.value); zrv.textContent=zname(v);
-  if(!zz0){ zw0=parseFloat(cv.style.width); zh0=parseFloat(cv.style.height); zz0=z; }
-  const f=zat(v)/zz0; cv.style.width=zw0*f+'px'; cv.style.height=zh0*f+'px'; });
+let zf=0; zr.addEventListener('input',()=>{ cancelAnimationFrame(zf); zf=requestAnimationFrame(()=>zoomTo(+zr.value)); });   // live: only the part in view is drawn
 zr.addEventListener('change',()=>{ const v=snap(+zr.value); zr.value=v; zrv.textContent=zname(v); zz0=0;
   zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw(); });
 // moving round a zoomed map: drag with the mouse, Ctrl + wheel zooms round the cursor, + / - / 0 keys
@@ -360,7 +359,8 @@ wrap.addEventListener('wheel',ev=>{ if(!ev.ctrlKey) return; ev.preventDefault();
   zoomTo(+zsel.value*Math.exp(-ev.deltaY*0.002),ev.clientX-r.left,ev.clientY-r.top); },{passive:false});
 addEventListener('keydown',ev=>{ if(ev.target.closest&&ev.target.closest('input,select,textarea')) return;
   if(ev.key==='+'||ev.key==='=') zoomTo(+zsel.value*1.25); else if(ev.key==='-') zoomTo(+zsel.value/1.25); else if(ev.key==='0') zoomTo(1); });
-let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },120); });
+let sr=0; wrap.addEventListener('scroll',()=>{ cancelAnimationFrame(sr); sr=requestAnimationFrame(draw); });
+let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },40); });
 document.getElementById('only').addEventListener('change',draw);
 {
   // the key lines for the flags and the frame: the shortcuts' count, the core's own totals (share of its code done,
@@ -390,8 +390,8 @@ document.getElementById('find').addEventListener('input',ev=>{
   out.textContent=q.length<3?'':hi<0?'not found':'0x'+hex(F[hi][0])+' '+(F[hi][3]||'')+' ('+status(F[hi])+')';
   if(hi>=0){
     const [x0,y]=box(hi), b=cv.getBoundingClientRect(), wrap=document.getElementById('wrap');
-    wrap.scrollLeft=Math.max(0,(x0-OX)*S-wrap.clientWidth/2);
-    window.scrollTo({top:b.top+window.scrollY+(y-OY)*S-200,behavior:'smooth'});
+    wrap.scrollLeft=Math.max(0,(x0-OX)*S-wrap.clientWidth/2); wrap.scrollTop=Math.max(0,(y-OY)*S-wrap.clientHeight/2);
+    window.scrollTo({top:wrap.getBoundingClientRect().top+window.scrollY-60,behavior:'smooth'});
   }
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
