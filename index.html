@@ -378,10 +378,13 @@ zr.addEventListener('change',()=>{ const v=snap(+zr.value); zr.value=v; zrv.text
   zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw('zoom'); });
 // moving round a zoomed map: drag with the mouse, Ctrl + wheel zooms round the cursor, + / - / 0 keys
 const wrap=document.getElementById('wrap'); let drag=null, dragged=false;
-cv.addEventListener('pointerdown',ev=>{ if(ev.pointerType==='mouse'&&ev.button===0) drag={x:ev.clientX,y:ev.clientY,l:wrap.scrollLeft,t:wrap.scrollTop}; });
-addEventListener('pointermove',ev=>{ if(!drag) return; const dx=ev.clientX-drag.x, dy=ev.clientY-drag.y;
+cv.addEventListener('pointerdown',ev=>{ if(ev.pointerType==='mouse'&&ev.button===0){ ev.preventDefault(); drag={x:ev.clientX,y:ev.clientY,l:wrap.scrollLeft,t:wrap.scrollTop}; } });
+addEventListener('pointermove',ev=>{ if(!drag) return;
+  if(ev.pointerType==='mouse'&&!(ev.buttons&1)){ drag=null; dragged=false; wrap.classList.remove('pan'); return; }   // the button came up where we didn't see it: no drag, so hover works again
+  const dx=ev.clientX-drag.x, dy=ev.clientY-drag.y;
   if(!dragged&&Math.abs(dx)+Math.abs(dy)<5) return;
   dragged=true; wrap.classList.add('pan'); tip.style.display='none'; wrap.scrollLeft=drag.l-dx; wrap.scrollTop=drag.t-dy; });
+addEventListener('pointercancel',()=>{ drag=null; dragged=false; wrap.classList.remove('pan'); });
 addEventListener('pointerup',()=>{ drag=null; wrap.classList.remove('pan'); setTimeout(()=>dragged=false,0); });
 function zoomTo(v,px,py){   // px, py: the point in the map box that stays put (default: its middle)
   v=Math.round(Math.min(8,Math.max(1,v))*20)/20; v=snap(v); if(v===+zsel.value) return;
