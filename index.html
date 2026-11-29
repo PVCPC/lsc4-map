@@ -23,7 +23,8 @@ p{margin:4px 0;color:var(--muted)}
 .key i.frame{background:none;border:2px solid var(--ink)}
 input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
 input{width:min(320px,100%)}
-#wrap{margin:0 16px 16px;overflow-x:auto}
+#wrap{margin:0 16px 16px;overflow:auto;max-height:calc(100vh - var(--tb,52px) - 16px);overscroll-behavior:contain}
+#wrap.pan canvas{cursor:grabbing}
 #tools{position:sticky;top:0;z-index:5;margin:0;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 @media (max-width:1299px){body{display:flex;flex-direction:column;overflow-x:hidden}#tools{order:0}#wrap{order:1;margin-top:8px}header{order:2}#systems{order:3}header,#wrap,#systems{min-width:0;max-width:100%}}
 @media (max-width:700px){#tools{padding:6px 10px;gap:6px}#wrap{margin:8px 10px}header{padding:12px 10px}.seg button{padding:4px 7px}#find{width:100%}}
@@ -324,6 +325,7 @@ cv.addEventListener('mousemove',ev=>{
 });
 cv.addEventListener('mouseleave',()=>tip.style.display='none');
 cv.addEventListener('click',ev=>{
+  if(dragged){ dragged=false; return; }
   const gn=named(ev); if(gn>=0){ focus(only<0?gn:-1); return; }
   const i=at(ev); 
 });
@@ -341,6 +343,23 @@ zr.addEventListener('input',()=>{ const v=snap(+zr.value); zrv.textContent=zname
   const f=zat(v)/zz0; cv.style.width=zw0*f+'px'; cv.style.height=zh0*f+'px'; });
 zr.addEventListener('change',()=>{ const v=snap(+zr.value); zr.value=v; zrv.textContent=zname(v); zz0=0;
   zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw(); });
+// moving round a zoomed map: drag with the mouse, Ctrl + wheel zooms round the cursor, + / - / 0 keys
+const wrap=document.getElementById('wrap'); let drag=null, dragged=false;
+cv.addEventListener('pointerdown',ev=>{ if(ev.pointerType==='mouse'&&ev.button===0) drag={x:ev.clientX,y:ev.clientY,l:wrap.scrollLeft,t:wrap.scrollTop}; });
+addEventListener('pointermove',ev=>{ if(!drag) return; const dx=ev.clientX-drag.x, dy=ev.clientY-drag.y;
+  if(!dragged&&Math.abs(dx)+Math.abs(dy)<5) return;
+  dragged=true; wrap.classList.add('pan'); tip.style.display='none'; wrap.scrollLeft=drag.l-dx; wrap.scrollTop=drag.t-dy; });
+addEventListener('pointerup',()=>{ drag=null; wrap.classList.remove('pan'); setTimeout(()=>dragged=false,0); });
+function zoomTo(v,px,py){   // px, py: the point in the map box that stays put (default: its middle)
+  v=Math.round(Math.min(8,Math.max(1,v))*20)/20; v=snap(v); if(v===+zsel.value) return;
+  if(px===undefined){ px=wrap.clientWidth/2; py=wrap.clientHeight/2; }
+  const z0=z, l=wrap.scrollLeft+px, t=wrap.scrollTop+py;
+  zr.value=v; zrv.textContent=zname(v); zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw();
+  const f=z/z0; wrap.scrollLeft=l*f-px; wrap.scrollTop=t*f-py; }
+wrap.addEventListener('wheel',ev=>{ if(!ev.ctrlKey) return; ev.preventDefault(); const r=wrap.getBoundingClientRect();
+  zoomTo(+zsel.value*Math.exp(-ev.deltaY*0.002),ev.clientX-r.left,ev.clientY-r.top); },{passive:false});
+addEventListener('keydown',ev=>{ if(ev.target.closest&&ev.target.closest('input,select,textarea')) return;
+  if(ev.key==='+'||ev.key==='=') zoomTo(+zsel.value*1.25); else if(ev.key==='-') zoomTo(+zsel.value/1.25); else if(ev.key==='0') zoomTo(1); });
 let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },120); });
 document.getElementById('only').addEventListener('change',draw);
 {
