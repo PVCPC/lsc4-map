@@ -25,7 +25,7 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 input{width:min(320px,100%)}
 #wrap{margin:0 16px 16px;overflow:auto;max-height:calc(100vh - var(--tb,52px) - 16px);overscroll-behavior:contain}
 #wrap.pan canvas{cursor:grabbing}
-#wrap canvas{position:sticky;left:0;top:0}#space{pointer-events:none}
+#wrap{position:relative}#wrap canvas{position:absolute}#space{pointer-events:none}
 #tools{position:sticky;top:0;z-index:5;margin:0;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
 @media (max-width:1299px){body{display:flex;flex-direction:column;overflow-x:hidden}#tools{order:0}#wrap{order:1;margin-top:8px}header{order:2}#systems{order:3}header,#wrap,#systems{min-width:0;max-width:100%}}
 @media (max-width:700px){#tools{padding:6px 10px;gap:6px}#wrap{margin:8px 10px}header{padding:12px 10px}.seg button{padding:4px 7px}#find{width:100%}}
@@ -165,7 +165,7 @@ function cut(t,w){
 const finished=g=>g.fns.reduce((n,i)=>n+(F[i][2]===2||F[i][2]===8),0);
 function pct(g){ let d=0; for(const i of g.fns) if(F[i][2]===2||F[i][2]===8) d+=F[i][1]; return d>=g.base?100:Math.min(99,Math.round(100*d/g.base)); }
 
-let VX0=0,VY0=0,VX1=1e9,VY1=1e9,VM=0;
+let BUF=null, VX0=0,VY0=0,VX1=1e9,VY1=1e9,VM=0;
 // a box wholly outside the part in view (plus a small margin): skipped
 const nview=i=>{ const j=4*i; return R[j]>VX1+VM||R[j+1]>VY1+VM||R[j]+R[j+2]<VX0-VM||R[j+1]+R[j+3]<VY0-VM; };
 function draw(){
@@ -181,12 +181,16 @@ function draw(){
   // only the part in view is drawn (a zoomed map is far bigger than a canvas can hold), redrawn as it scrolls
   const wr=document.getElementById('wrap'), sp=document.getElementById('space'), FW=W*z, FH=HH*S;
   const VW=Math.min(FW,wr.clientWidth||FW), VH=Math.min(FH,Math.max(100,innerHeight-tb-16));
-  sp.style.width=FW+'px'; sp.style.height=FH+'px'; sp.style.marginTop=-VH+'px';
-  const sl=Math.min(wr.scrollLeft,Math.max(0,FW-VW)), st=Math.min(wr.scrollTop,Math.max(0,FH-VH));
-  if(cv.width!==Math.round(VW*dpr)||cv.height!==Math.round(VH*dpr)){ cv.width=Math.round(VW*dpr); cv.height=Math.round(VH*dpr); }
-  cv.style.width=VW+'px'; cv.style.height=VH+'px';
+  // the picture covers the view plus half a screen each side (the whole map when small); the browser slides it
+  // while you scroll or drag, and it's redrawn only when the view nears its edge (see the scroll handler)
+  sp.style.width=FW+'px'; sp.style.height=FH+'px';
+  const all=FW*FH*dpr*dpr<=16e6, BW=all?FW:Math.min(FW,VW*2), BH=all?FH:Math.min(FH,VH*2);
+  const sl=Math.max(0,Math.min(wr.scrollLeft-(BW-VW)/2,FW-BW)), st=Math.max(0,Math.min(wr.scrollTop-(BH-VH)/2,FH-BH));
+  if(cv.width!==Math.round(BW*dpr)||cv.height!==Math.round(BH*dpr)){ cv.width=Math.round(BW*dpr); cv.height=Math.round(BH*dpr); }
+  cv.style.width=BW+'px'; cv.style.height=BH+'px'; cv.style.left=sl+'px'; cv.style.top=st+'px';
   cx.setTransform(dpr*S,0,0,dpr*S,(-OX*S-sl)*dpr,(-OY*S-st)*dpr);
-  VX0=OX+sl/S; VY0=OY+st/S; VX1=VX0+VW/S; VY1=VY0+VH/S; VM=8/S;
+  BUF=[sl,st,BW,BH,FW,FH,VW,VH];
+  VX0=OX+sl/S; VY0=OY+st/S; VX1=VX0+BW/S; VY1=VY0+BH/S; VM=8/S;
   const col=[css('left'),css('ported'),css('checked'),css('noted'),css('replaced'),css('ported'),css('ported'),css('ported'),css('oldcopy'),css('ported'),css('ported')], bg=css('bg');
   cx.fillStyle=bg; cx.fillRect(VX0,VY0,VX1-VX0,VY1-VY0);
   cx.font='600 '+13/k+'px -apple-system,Segoe UI,Helvetica,Arial,sans-serif'; cx.textBaseline='top';
@@ -339,7 +343,7 @@ let zw0=0,zh0=0,zz0=0;
 function zat(v){ const fw=Math.max(50,document.getElementById('wrap').clientWidth-8)/DATA.width,
   fh=innerHeight-document.getElementById('tools').offsetHeight-24, zw=Math.min(fw,fh/(only<0?H:G[only].h*DATA.width/G[only].w+20));
   return v*zw; }
-let zf=0; zr.addEventListener('input',()=>{ cancelAnimationFrame(zf); zf=requestAnimationFrame(()=>zoomTo(+zr.value)); });   // live: only the part in view is drawn
+let zf=0; zr.addEventListener('input',()=>{ cancelAnimationFrame(zf); zf=requestAnimationFrame(()=>zoomTo(+zr.value)); });   // live: only the part around the view is drawn
 zr.addEventListener('change',()=>{ const v=snap(+zr.value); zr.value=v; zrv.textContent=zname(v); zz0=0;
   zsel.innerHTML='<option>'+v+'</option>'; zsel.value=v; draw(); });
 // moving round a zoomed map: drag with the mouse, Ctrl + wheel zooms round the cursor, + / - / 0 keys
@@ -359,7 +363,10 @@ wrap.addEventListener('wheel',ev=>{ if(!ev.ctrlKey) return; ev.preventDefault();
   zoomTo(+zsel.value*Math.exp(-ev.deltaY*0.002),ev.clientX-r.left,ev.clientY-r.top); },{passive:false});
 addEventListener('keydown',ev=>{ if(ev.target.closest&&ev.target.closest('input,select,textarea')) return;
   if(ev.key==='+'||ev.key==='=') zoomTo(+zsel.value*1.25); else if(ev.key==='-') zoomTo(+zsel.value/1.25); else if(ev.key==='0') zoomTo(1); });
-let sr=0; wrap.addEventListener('scroll',()=>{ cancelAnimationFrame(sr); sr=requestAnimationFrame(draw); });
+// redraw only when the view comes within a quarter screen of the picture's edge (and the map goes on past it)
+let sr=0; wrap.addEventListener('scroll',()=>{ if(!BUF) return; const [x,y,w,h,fw,fh,vw,vh]=BUF, l=wrap.scrollLeft, t=wrap.scrollTop, mx=vw/4, my=vh/4;
+  const near=(l-x<mx&&x>0)||(x+w-(l+vw)<mx&&x+w<fw)||(t-y<my&&y>0)||(y+h-(t+vh)<my&&y+h<fh);
+  if(near){ cancelAnimationFrame(sr); sr=requestAnimationFrame(draw); } });
 let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },40); });
 document.getElementById('only').addEventListener('change',draw);
 {
