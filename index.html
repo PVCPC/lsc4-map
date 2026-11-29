@@ -353,7 +353,7 @@ cv.addEventListener('mousemove',ev=>{
   if(f[9]) add('named in '+f[9]+' shortcut comment'+(f[9]>1?'s':'')+', first '+DATA.files[f[10]]+':'+f[11]);
   for(const [fi,n,t] of f[13].slice(0,3)) add('assumption: '+t+' ('+DATA.files[fi].split('/').pop()+':'+n+')','a');
   if(f[13].length>3) add('+'+(f[13].length-3)+' more assumptions','a');
-  
+  add('click: '+where(i),'x');
   tip.style.display='block';
   const tx=Math.min(ev.clientX+14,window.innerWidth-tip.offsetWidth-8), ty=ev.clientY+16+tip.offsetHeight>window.innerHeight?ev.clientY-tip.offsetHeight-10:ev.clientY+16;
   tip.style.left=tx+'px'; tip.style.top=ty+'px';
@@ -362,7 +362,7 @@ cv.addEventListener('mouseleave',()=>tip.style.display='none');
 cv.addEventListener('click',ev=>{
   if(dragged){ dragged=false; return; }
   const gn=named(ev); if(gn>=0){ focus(only<0?gn:-1); return; }
-  const i=at(ev); 
+  const i=at(ev); if(i>=0) window.open(link(i),'_blank','noopener');
 });
 document.getElementById('all').addEventListener('click',()=>focus(-1));
 document.getElementById('zoom').addEventListener('change',draw);
