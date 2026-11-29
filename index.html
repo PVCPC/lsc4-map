@@ -165,10 +165,11 @@ function cut(t,w){
 const finished=g=>g.fns.reduce((n,i)=>n+(F[i][2]===2||F[i][2]===8),0);
 function pct(g){ let d=0; for(const i of g.fns) if(F[i][2]===2||F[i][2]===8) d+=F[i][1]; return d>=g.base?100:Math.min(99,Math.round(100*d/g.base)); }
 
-let BUF=null, VX0=0,VY0=0,VX1=1e9,VY1=1e9,VM=0;
+let NS=1, BUF=null, VX0=0,VY0=0,VX1=1e9,VY1=1e9,VM=0;
 // a box wholly outside the part in view (plus a small margin): skipped
 const nview=i=>{ const j=4*i; return R[j]>VX1+VM||R[j+1]>VY1+VM||R[j]+R[j+2]<VX0-VM||R[j+1]+R[j+3]<VY0-VM; };
 function draw(){
+  NS=Math.min(2,Math.sqrt(+document.getElementById('zoom').value||1));   // name size: 1 at Fit to screen, 2 at 4x and up
   // 0 = whole map in the window, 1 = fill the width, 2.. = that many times fill the width; measured now, so a resize redraws to fit
   const tb=document.getElementById('tools').offsetHeight; document.documentElement.style.setProperty('--tb',tb+'px');
   const fw=Math.max(50,document.getElementById('wrap').clientWidth-8)/DATA.width, fh=innerHeight-tb-24;
@@ -200,11 +201,12 @@ function draw(){
     // its own, the strip has it all and also counts its functions: finished ones of all of them
     if(g0) { cx.font='600 '+14/S+'px -apple-system,Segoe UI,Helvetica,Arial,sans-serif'; cx.fillStyle=css('ink'); cx.fillText(g.name+' '+pct(g)+'% · '+finished(g).toLocaleString()+' / '+g.nbase.toLocaleString()+' functions',g.x,OY+2/S); }
     // the name as a button (click it to show only this system): a rounded chip with a ⤢ after the name
-    else if(g.label){ const t=cut(g.name+' '+pct(g)+'%',g.w-22); if(t){ const tw=cx.measureText(t+'  ⤢').width;
-      cx.fillStyle=css('line'); cx.beginPath(); cx.roundRect(g.x,g.y,Math.min(tw+8,g.w),g.label-2,3); cx.fill();
-      cx.fillStyle=css('ink'); cx.fillText(t+'  ⤢',g.x+4,g.y+2);
+    else if(g.label){ const u=NS/S; cx.font='600 '+13*u+'px -apple-system,Segoe UI,Helvetica,Arial,sans-serif';   // names: 13 px at Fit to screen, growing slower than the zoom, 2x at 4x (billy)
+      const t=cut(g.name+' '+pct(g)+'%',g.w-22*u); if(t){ const tw=cx.measureText(t+'  ⤢').width;
+      cx.fillStyle=css('line'); cx.beginPath(); cx.roundRect(g.x,g.y,Math.min(tw+8*u,g.w),17*u,3*u); cx.fill();
+      cx.fillStyle=css('ink'); cx.fillText(t+'  ⤢',g.x+4*u,g.y+2*u);
       // a priority note after the name (billy, 2026-11-29)
-      const nt=DATA.note&&DATA.note[g.name]; if(nt){ const n=cut(nt,g.w-tw-20); if(n){ cx.fillStyle=css('muted'); cx.fillText(n,g.x+tw+16,g.y+2); } } } }
+      const nt=DATA.note&&DATA.note[g.name]; if(nt){ const n=cut(nt,g.w-tw-20*u); if(n){ cx.fillStyle=css('muted'); cx.fillText(n,g.x+tw+16*u,g.y+2*u); } } } }
     g.parts.forEach((p,k)=>{ const [bx,by,bw,bh]=g.blocks[k]; cx.fillStyle=col[F[p[0]][2]]; cx.fillRect(bx,by,bw,bh); });
     // a line in the background colour along the right and bottom of each box, as thick as outline() says
     cx.fillStyle=bg;
@@ -216,15 +218,6 @@ function draw(){
     cx.strokeStyle=css('bg'); cx.lineWidth=1/S;
     for(const i of g.fns) if(F[i][2]===8&&!nview(i)){ const [x,y,w,h]=box(i); if(Math.min(w,h)*S>=4){ cx.lineWidth=1/S; cx.strokeRect(x+1/S,y+1/S,w-3/S,h-3/S); cx.lineWidth=Math.min(3,Math.min(w,h)*S/4)/S; cx.beginPath(); cx.moveTo(x+1/S,y+1/S); cx.lineTo(x+w-2/S,y+h-2/S); cx.moveTo(x+w-2/S,y+1/S); cx.lineTo(x+1/S,y+h-2/S); cx.stroke(); } }
     cx.fillStyle=bg;
-  }
-  // a system with no strip: its name and share, cut short, on a chip at its corner (in screen px); the chip's size is
-  // kept (g.chip, map units) so a click on it opens the system rather than the function under it
-  for(const g of G) g.chip=null;
-  if(!g0) for(const g of G) if(!g.label&&g.w*z>=12&&g.h*z>=12){
-    cx.save(); cx.translate(g.x,g.y); cx.scale(1/z,1/z);
-    const t=cut(g.name+' '+pct(g)+'%',g.w*z-4);
-    if(t){ const w=cx.measureText(t).width+4; cx.fillStyle=bg; cx.fillRect(0,0,w,13); cx.fillStyle=css('ink'); cx.fillText(t,2,1); g.chip=[w/z,13/z]; }
-    cx.restore();
   }
   // shortcuts: a yellow flag (a triangle) in the box's top right corner, at least 3 screen px so the small ones show
   cx.fillStyle=css('short');
@@ -262,6 +255,16 @@ function draw(){
   // the core systems: a frame in the ink colour, drawn just inside so the systems don't overlap
   cx.strokeStyle=css('ink'); cx.lineWidth=1/S;   // thin (billy, 2026-11-29)
   for(const g of G) if((!g0||g===g0)&&DATA.core.includes(g.name)) cx.strokeRect(g.x+1/S,g.y+g.label+1/S,g.w-2/S,g.h-g.label-2/S);
+  // (drawn last, over the borders and flags - billy)
+  // a system with no strip: its name and share, cut short, on a chip at its corner (in screen px); the chip's size is
+  // kept (g.chip, map units) so a click on it opens the system rather than the function under it
+  for(const g of G) g.chip=null;
+  if(!g0) for(const g of G) if(!g.label&&g.w*z>=12&&g.h*z>=12){
+    cx.save(); cx.translate(g.x,g.y); cx.scale(NS/z,NS/z); cx.font='600 13px -apple-system,Segoe UI,Helvetica,Arial,sans-serif';
+    const t=cut(g.name+' '+pct(g)+'%',g.w*z/NS-4);
+    if(t){ const w=cx.measureText(t).width+4; cx.fillStyle=bg; cx.fillRect(0,0,w,13); cx.fillStyle=css('ink'); cx.fillText(t,2,1); g.chip=[w*NS/z,13*NS/z]; }
+    cx.restore();
+  }
   if(hi>=0&&(!g0||GI[hi]===only)) mark(hi);
 }
 function mark(i){
