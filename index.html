@@ -25,6 +25,8 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 input{width:min(320px,100%)}
 #wrap{margin:0 16px 16px;overflow:auto;max-height:calc(100vh - var(--tb,52px) - 16px);overscroll-behavior:contain}
 #wrap.pan #space{cursor:grabbing}
+#tabs{display:none;width:100%}#tabs button{flex:1}header{scroll-margin-top:var(--tb,52px)}
+@media (max-width:700px){#tabs{display:flex}}
 #panhint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;pointer-events:none;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:0;transition:opacity .4s}
 #panhint.on{opacity:.9}
 @media (pointer:coarse){#panhint{display:none}}
@@ -53,7 +55,7 @@ button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(-
 </style>
 <style>:root,:root[data-theme]{--ported:#009e73!important;--checked:#00543d!important;--oldcopy:#00543d!important;--recomp:#e69f00!important;--weak:#8250df!important;--unproven:#ffffff!important;--overmem:#56b4e9!important;--unlinked:#cc79a7!important;--short:#f0e442!important}</style><style>@media (min-width:1300px){body{display:grid;grid-template-columns:400px minmax(0,1fr);column-gap:16px;align-items:start}#tools{grid-column:1/-1;grid-row:1}header{grid-column:1;grid-row:2/span 3;position:sticky;top:var(--tb,52px);max-height:calc(100vh - var(--tb,52px));overflow:auto;max-width:none}header .keygrid{grid-template-columns:1fr}#wrap,#systems{grid-column:2}#wrap{padding-top:16px}}</style></head>
 <body>
-<div class="bar" id="tools"><label class="key">Show only <select id="only"><option value="">everything</option><option value="5">machine-translated</option><option value="6">weak</option><option value="9">group test only</option><option value="7">raw memory</option><option value="10">no named version</option><option value="8">old copy still in use</option><option value="2">proven</option><option value="short">shortcuts</option></select></label>
+<div class="bar" id="tools"><div class="seg" id="tabs"><button aria-pressed="true">Map</button><button aria-pressed="false">Legend</button></div><label class="key">Show only <select id="only"><option value="">everything</option><option value="5">machine-translated</option><option value="6">weak</option><option value="9">group test only</option><option value="7">raw memory</option><option value="10">no named version</option><option value="8">old copy still in use</option><option value="2">proven</option><option value="short">shortcuts</option></select></label>
   <label class="key">Zoom <input type="range" id="zr" min="1" max="8" step="0.05" value="1" list="zticks" title="Left end: fit to screen · then up to 8×" style="width:200px"><datalist id="zticks"><option value="1"></option></datalist><span id="zrv" style="min-width:6.5em">Fit to screen</span></label><select id="zoom" hidden><option value="1" selected>1</option><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
   <button id="all" hidden>All systems</button>
   <input id="find" placeholder="Find an address (82140060) or a name" autocomplete="off">
@@ -421,7 +423,12 @@ const ph=document.getElementById('panhint'); let phSeen=false; try{ phSeen=local
 function hintSeen(){ phSeen=true; ph.classList.remove('on'); try{ localStorage.setItem('lsc4-panhint','1'); }catch(e){} }
 function hint(){ const r=wrap.getBoundingClientRect(), big=wrap.scrollWidth>wrap.clientWidth+2||wrap.scrollHeight>wrap.clientHeight+2;
   ph.classList.toggle('on',!phSeen&&big&&r.top<innerHeight&&r.bottom>0); }
-wrap.addEventListener('scroll',hint); addEventListener('scroll',hint); zr.addEventListener('change',hint);
+wrap.addEventListener('scroll',hint); addEventListener('scroll',hint);
+// phones: two tabs at the top, the map and the legend under it; the one in view is lit
+const hd=document.querySelector('header'), tabs=[...document.querySelectorAll('#tabs button')];
+tabs[0].onclick=()=>scrollTo({top:0,behavior:'smooth'}); tabs[1].onclick=()=>hd.scrollIntoView({behavior:'smooth'});
+addEventListener('scroll',()=>{ const k=hd.getBoundingClientRect().top<=document.getElementById('tools').offsetHeight+40;
+  tabs[0].setAttribute('aria-pressed',!k); tabs[1].setAttribute('aria-pressed',k); },{passive:true}); zr.addEventListener('change',hint);
 let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },40); });
 document.getElementById('only').addEventListener('change',()=>draw('keep'));
 {
