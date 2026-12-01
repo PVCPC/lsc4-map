@@ -107,7 +107,7 @@ let G=[], H=0;
 var only=-1;   // one system on its own (its index in G), or -1 for all
 function layout(){
 { const tb=document.getElementById('tools').offsetHeight;
-  const LW=Math.max(600,document.getElementById("wrap").clientWidth-8), LH=Math.max(500,innerHeight-tb-24);
+  const LW=Math.max(300,document.getElementById("wrap").clientWidth-8), LH=Math.max(500,innerHeight-tb-24);
   const rr=squarify(DATA.g.map(g=>g[6].reduce((s,i)=>s+F[i][1],0)),0,0,LW,LH);
   // one system on its own: laid out again to fill the whole window, like the full map (bgetsios)
   DATA.g=DATA.g.map((g,k)=>{ const [x,y,w,h]=k===only?[0,0,LW,LH]:rr[k], x0=Math.round(x), y0=Math.round(y), x1=Math.round(x+w), y1=Math.round(y+h);
