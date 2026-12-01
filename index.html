@@ -25,6 +25,7 @@ input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid
 input{width:min(320px,100%)}
 #wrap{margin:0 16px 16px;overflow:auto;max-height:calc(100vh - var(--tb,52px) - 16px);overscroll-behavior:contain}
 #wrap.pan #space{cursor:grabbing}
+#tip.pin{pointer-events:auto}#tip.pin a{color:var(--ink);text-decoration:underline}
 #tabs{display:none;width:100%}#tabs button{flex:1}header{scroll-margin-top:var(--tb,52px)}
 @media (max-width:700px){#tabs{display:flex}}
 #panhint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;pointer-events:none;font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;opacity:0;transition:opacity .4s}
@@ -338,7 +339,14 @@ function focus(gi){
   only=gi; layout(); keycounts(gi); document.getElementById('systems').hidden=gi>=0; document.getElementById('all').hidden=gi<0; const w0=document.getElementById('wrap'); w0.scrollLeft=w0.scrollTop=0; draw();
   window.scrollTo({top:cv.getBoundingClientRect().top+window.scrollY-60});
 }
-cv.addEventListener('mousemove',ev=>{
+// touch screens have no hover: a tap shows the same box, kept open, with a link to what a click would open
+let pinned=false, lastPT='mouse';
+function unpin(){ if(pinned){ pinned=false; tip.classList.remove('pin'); tip.style.display='none'; } }
+cv.addEventListener('pointerdown',e=>lastPT=e.pointerType);
+document.addEventListener('pointerdown',e=>{ if(!tip.contains(e.target)) unpin(); },true);
+addEventListener('scroll',unpin,{passive:true});
+cv.addEventListener('mousemove',ev=>{ if(!pinned) tipAt(ev); });
+function tipAt(ev){
   const gn=named(ev), i=gn<0?at(ev):-1;
   cv.style.cursor=i>=0||gn>=0?'pointer':(wrap.scrollWidth>wrap.clientWidth+2||wrap.scrollHeight>wrap.clientHeight+2?'grab':'default');
   if(gn>=0){
@@ -377,12 +385,15 @@ cv.addEventListener('mousemove',ev=>{
   tip.style.display='block';
   const tx=Math.min(ev.clientX+14,window.innerWidth-tip.offsetWidth-8), ty=ev.clientY+16+tip.offsetHeight>window.innerHeight?ev.clientY-tip.offsetHeight-10:ev.clientY+16;
   tip.style.left=tx+'px'; tip.style.top=ty+'px';
-});
-cv.addEventListener('mouseleave',()=>tip.style.display='none');
+}
+cv.addEventListener('mouseleave',()=>{ if(!pinned) tip.style.display='none'; });
 cv.addEventListener('click',ev=>{
   if(dragged){ dragged=false; return; }
   const gn=named(ev); if(gn>=0){ focus(only<0?gn:-1); return; }
-  const i=at(ev); if(i>=0) window.open(link(i),'_blank','noopener');
+  const i=at(ev); if(i<0) return;
+  if(lastPT!=='mouse'){ tipAt(ev); const l=tip.lastChild, a=document.createElement('a'); a.href=link(i); a.target='_blank'; a.rel='noopener';
+    a.textContent='open '+where(i)+' ↗'; l.textContent=''; l.appendChild(a); pinned=true; tip.classList.add('pin'); return; }
+  window.open(link(i),'_blank','noopener');
 });
 document.getElementById('all').addEventListener('click',()=>focus(-1));
 document.getElementById('zoom').addEventListener('change',draw);
@@ -429,7 +440,8 @@ const hd=document.querySelector('header'), tabs=[...document.querySelectorAll('#
 tabs[0].onclick=()=>scrollTo({top:0,behavior:'smooth'}); tabs[1].onclick=()=>hd.scrollIntoView({behavior:'smooth'});
 addEventListener('scroll',()=>{ const k=hd.getBoundingClientRect().top<=document.getElementById('tools').offsetHeight+40;
   tabs[0].setAttribute('aria-pressed',!k); tabs[1].setAttribute('aria-pressed',k); },{passive:true}); zr.addEventListener('change',hint);
-let rz=0; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },40); });
+// phones: the address bar sliding away changes only the height; redrawing for that blanked the map on every scroll
+let rz=0, rzW=innerWidth; addEventListener('resize',()=>{ if(PHONE&&innerWidth===rzW) return; rzW=innerWidth; clearTimeout(rz); rz=setTimeout(()=>{ layout(); draw(); },40); });
 document.getElementById('only').addEventListener('change',()=>draw('keep'));
 {
   // the key lines for the flags and the frame: the shortcuts' count, the core's own totals (share of its code done,
