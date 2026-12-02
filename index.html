@@ -129,7 +129,7 @@ header code{font-size:12px;background:color-mix(in srgb,var(--line) 45%,transpar
   #lb{grid-column:3;grid-row:2/span 2;margin:16px 16px 16px 0;position:sticky;top:var(--tb,52px);max-height:calc(100vh - var(--tb,52px) - 16px);overflow:auto;scrollbar-gutter:stable;padding-right:6px}
   #lb.shut #lbt{writing-mode:vertical-rl;padding:10px 4px;width:auto}}
 </style>
-</head>
+<style id="nolb">#lb{display:none!important}</style></head>
 <body>
 <div class="bar" id="tools"><div class="seg" id="tabs"><button aria-pressed="true">Map</button><button aria-pressed="false">Legend</button></div><label class="key">Show only <select id="only"><option value="">everything</option><option value="5">machine-translated</option><option value="6">weak</option><option value="9">group test only</option><option value="7">raw memory</option><option value="10">no named version</option><option value="8">old copy still in use</option><option value="2">proven</option><option value="short">shortcuts</option></select></label>
   <label class="key">Zoom <input type="range" id="zr" min="1" max="8" step="0.05" value="1" list="zticks" title="Left end: fit to screen · then up to 8×" style="width:200px"><datalist id="zticks"><option value="1"></option></datalist><span id="zrv" style="min-width:6.5em">Fit to screen</span></label><select id="zoom" hidden><option value="1" selected>1</option><option>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
