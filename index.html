@@ -125,7 +125,7 @@ header code{font-size:12px;background:color-mix(in srgb,var(--line) 45%,transpar
 #lbbody th button{all:unset;cursor:pointer}#lbbody th button:focus-visible{outline:2px solid var(--ink)}#lbbody th.on button{color:var(--ink);text-decoration:underline}#lbbody th button::after{content:attr(data-arrow);display:inline-block;margin-left:1px;font-size:9px}#lbrank{margin:8px 0 0;font-size:12px;color:var(--ink)}
 #lbbody tr.un td,#lbbody td.pr{color:var(--muted)}#lbbody td.pr{font-size:12px}
 #lbbody p{font-size:12px;line-height:1.4;margin:8px 0 0}
-@media (min-width:1300px){body{grid-template-columns:400px minmax(0,1fr) 400px}body.lbshut{grid-template-columns:400px minmax(0,1fr) 40px}
+@media (min-width:1300px){body{grid-template-columns:400px minmax(0,1fr) 400px}body.lbshut{grid-template-columns:400px minmax(0,1fr) 40px}body:has(#lb[hidden]){grid-template-columns:400px minmax(0,1fr)}
   #lb{grid-column:3;grid-row:2/span 2;margin:16px 16px 16px 0;position:sticky;top:var(--tb,52px);max-height:calc(100vh - var(--tb,52px) - 16px);overflow:auto;scrollbar-gutter:stable;padding-right:6px}
   #lb.shut #lbt{writing-mode:vertical-rl;padding:10px 4px;width:auto}}
 </style>
