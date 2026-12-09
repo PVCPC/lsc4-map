@@ -223,7 +223,7 @@ let PICK=new Set(), HL=false;const MATCHED=new Set(DATA.m||[]), SDK=new Set(DATA
 // each function in the Matched C++ view: 1 matched, 2 no C++ to write (SDK, linker), 0 not matched yet
 const CP=new Uint8Array(N); F.forEach((f,i)=>CP[i]=MATCHED.has(f[0])?1:SDK.has(f[0])?2:0);
 const MI=DATA.mi||{};   // a matched function's [C++ symbol, compiler flags]
-const CPPSRC='';   // a matched function's C++: src/<ADDRESS>.cpp
+const CPPSRC='https://github.com/SuperSloppers/large-steal-car-4-cpp/blob/main/src/';   // a matched function's C++: src/<ADDRESS>.cpp
 // who wrote / proved each function, for its tooltip ({function index: [index, finished-by-only, name, %, ...]} and
 // {function index: [index, name, %, ...]}; empty without DATA.by)
 const BY=new Map(((DATA.by||{}).i||[]).map(e=>[e[0],e])), PB=new Map(((DATA.by||{}).p||[]).map(e=>[e[0],e]));
@@ -805,5 +805,5 @@ keyed.forEach(g=>{
 document.getElementById('systems').hidden=!keyed.length;
 draw();
 </script>
-<script>NOCODE=1</script><script data-goatcounter="https://bgets.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></body>
+<script data-goatcounter="https://bgets.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script></body>
 </html>
