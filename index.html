@@ -616,7 +616,11 @@ function paintC(el,tx,ty){
     strip(g,g0,'cpp'); }
   for(const [k,c] of [[2,css('sdk')],[1,css('matched')]]){ cx.fillStyle=c;
     for(let i=0;i<N;i++){ if(CP[i]!==k||(g0&&GI[i]!==only)||nview(i)) continue; const g=G[GI[i]], [x,y,w,h]=box(i), mw=k===1?Math.max(w,4/S):w, mh=k===1?Math.max(h,4/S):h;
-      cx.fillRect(Math.min(Math.max(x+w/2-mw/2,g.x),g.x+g.w-mw),Math.min(Math.max(y+h/2-mh/2,g.y+g.label),g.y+g.h-mh),mw,mh); } }   // kept inside its system: a box grown to 4 px must not hang over the edge
+      const bx=Math.min(Math.max(x+w/2-mw/2,g.x),g.x+g.w-mw), by=Math.min(Math.max(y+h/2-mh/2,g.y+g.label),g.y+g.h-mh);
+      cx.fillRect(bx,by,mw,mh);
+      // a full 1 px line along its right and bottom, so matched neighbours read as separate boxes (bgetsios, 2026-12-08);
+      // boxes under 4 px stay whole
+      if(Math.min(mw,mh)*S>=4){ cx.fillStyle=bg; cx.fillRect(bx+mw-1/S,by,1/S,mh); cx.fillRect(bx,by+mh-1/S,mw,1/S); cx.fillStyle=c; } } }   // kept inside its system: a box grown to 4 px must not hang over the edge
   frames(g0,'cpp',bg);
   el.cg=CG; cx=MC;
 }
