@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="44" viewBox="0 0 760 44" role="img"><title>33,080 of 35,400 functions cleaned up (93%), 128 files left, December 27</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="44" viewBox="0 0 760 44" role="img"><title>33,474 of 35,429 functions cleaned up (94%), 112 files left, December 27</title>
 <clipPath id="r"><rect width="760" height="12" rx="6"/></clipPath>
-<g clip-path="url(#r)"><rect width="760" height="12" fill="#7d8590" fill-opacity=".3"/><rect width="710.2" height="12" fill="#3fb950"/></g>
-<text x="0" y="34" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">33,080 of 35,400 functions cleaned up (93%)</text><text x="760" y="34" text-anchor="end" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">128 files left, December 27</text>
+<g clip-path="url(#r)"><rect width="760" height="12" fill="#7d8590" fill-opacity=".3"/><rect width="718.1" height="12" fill="#3fb950"/></g>
+<text x="0" y="34" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">33,474 of 35,429 functions cleaned up (94%)</text><text x="760" y="34" text-anchor="end" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">112 files left, December 27</text>
 </svg>
