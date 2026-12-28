@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="44" viewBox="0 0 760 44" role="img"><title>35,601 of 35,641 functions cleaned up (99%), 0 files left, December 27</title>
 <clipPath id="r"><rect width="760" height="12" rx="6"/></clipPath>
-<g clip-path="url(#r)"><rect width="760" height="12" fill="#7d8590" fill-opacity=".3"/><rect width="759.1" height="12" fill="#3fb950"/></g>
+<g clip-path="url(#r)"><rect width="760" height="12" fill="#7d8590" fill-opacity=".3"/><rect width="759.1" height="12" fill="#3fb950"/><rect width="0.0" height="12" fill="#3fb950"/></g>
 <text x="0" y="34" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">35,601 of 35,641 functions cleaned up (99%)</text><text x="760" y="34" text-anchor="end" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="14" fill="#7d8590">0 files left, December 27</text>
 </svg>
